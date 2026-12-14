@@ -19,7 +19,7 @@ put('Уникальность идентификаторов',new Set(ids).size=
 put('Подписи изображений',imgs.every(x=>/\balt\s*=/i.test(x)),'Изображений: '+imgs.length);
 put('Разрешённые изображения',imgs.every(x=>{const m=x.match(/\bsrc\s*=\s*["']([^"']+)["']/i);return !!m&&photos.has(m[1].replace(/&amp;/g,'&'))}),'Сверка с подобранными URL');
 put('Компактность структуры',(source.match(/<section\b/gi)||[]).length<=5,'Секций: '+(source.match(/<section\b/gi)||[]).length);
-put('Каталог и корзина',!arr(d.categories).length||source.includes('data-cart-send'),arr(d.categories).length?'Проверка наличия элементов корзины':'Нет подтверждённых категорий');
+put('Каталог и корзина',!arr(d.categories).length||source.includes('data-cart-panel')&&source.includes('data-cart-list'),arr(d.categories).length?'Проверка наличия элементов корзины':'Нет подтверждённых категорий');
 put('Безопасность скриптов',!/<script\b/i.test(source)||source.includes("script-src 'sha256-"),'Проверка ограничений CSP');
 put('Указание демонстрационного статуса',source.includes('Не официальный сайт компании'),'Демо не выдаётся за официальный сайт');
 return checks}
