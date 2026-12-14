@@ -7,8 +7,8 @@ app.get('/',(req,res)=>res.sendFile(path.join(__dirname,'index.html')));
 app.get('/health',(req,res)=>res.json({ok:true,app:'Sites'}));
 const jobs=new Map(),limits=new Map(),authHits=new Map();let busy=false,publishing=false;
 function limit(key,max,ms){const t=Date.now();const rec=limits.get(key);if(!rec||rec.until<t){limits.set(key,{count:1,until:t+ms});return true}return ++rec.count<=max}
-function auth(req,res,next){const secret=process.env.SITES_ACCESS_CODE;if(!secret)return res.status(503).json({error:'Настройте SITES_ACCESS_CODE в Railway.'});const key=String(req.headers['x-sites-code']||'');if(!limit('auth:'+req.ip,120,60000))return res.status(429).json({error:'Слишком много запросов.'});const a=crypto.createHash('sha256').update(key).digest(),b=crypto.createHash('sha256').update(secret).digest();if(!crypto.timingSafeEqual(a,b))return res.status(401).json({error:'Неверный код доступа.'});next()}
-app.use('/api',auth);
+app.use('/api',(req,res,next)=>{const origin=req.get('origin');const expected='https://'+req.get('host');if(req.get('sec-fetch-site')==='cross-site'||(origin&&origin!==expected&&origin!=='http://'+req.get('host')))return res.status(403).json({error:'Запрос с другого сайта запрещён.'});if(!limit('api:'+req.ip,120,60000))return res.status(429).json({error:'Слишком много запросов. Попробуй чуть позже.'});if(req.method==='POST'&&!limit('write:'+req.ip,40,3600000))return res.status(429).json({error:'Часовой лимит запросов исчерпан.'});next()});
+setInterval(()=>{const t=Date.now();for(const [k,v] of limits)if(v.until<t)limits.delete(k)},60000).unref();
 const str=(v,n=250)=>typeof v==='string'?v.trim().slice(0,n):'';
 const arr=v=>Array.isArray(v)?v:[];
 function links(item){return arr(item.contact_groups).flatMap(g=>arr(g.contacts))}
