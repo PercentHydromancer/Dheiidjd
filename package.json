@@ -1,1 +1,14 @@
-{"name":"nova-studio","version":"1.0.0","scripts":{"start":"node server.js"},"engines":{"node":">=22"},"dependencies":{"express":"^4.21.2"}}
+{
+  "name": "nova-studio",
+  "version": "1.0.0",
+  "scripts": {
+    "start": "node server.js"
+  },
+  "engines": {
+    "node": ">=22"
+  },
+  "dependencies": {
+    "express": "^4.21.2",
+    "wrangler": "^4.0.0"
+  }
+}
