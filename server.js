@@ -4,6 +4,7 @@ const {promisify}=require('util'),run=promisify(require('child_process').execFil
 const app=express();app.disable('x-powered-by');app.set('trust proxy',1);app.use(express.json({limit:'750kb'}));
 app.use((req,res,next)=>{res.set({'Cache-Control':'no-store','X-Content-Type-Options':'nosniff','Referrer-Policy':'no-referrer','Content-Security-Policy':"default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src 'self' https: data:; media-src 'self' blob:; connect-src 'self'; frame-src 'self' blob:; base-uri 'none'; form-action 'none'; frame-ancestors 'none'"});next()});
 app.get('/',(req,res)=>res.sendFile(path.join(__dirname,'index.html')));
+app.get('/background.mp4',(req,res)=>{const file=path.join(__dirname,'background.mp4');if(!fs.existsSync(file))return res.status(404).end();res.set('Cache-Control','public, max-age=3600');res.sendFile(file)});
 app.get('/health',(req,res)=>res.json({ok:true,app:'Sites'}));
 const jobs=new Map(),limits=new Map(),authHits=new Map();let busy=false,publishing=false;
 function limit(key,max,ms){const t=Date.now();const rec=limits.get(key);if(!rec||rec.until<t){limits.set(key,{count:1,until:t+ms});return true}return ++rec.count<=max}
