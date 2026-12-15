@@ -15,7 +15,32 @@ function links(item){return arr(item.contact_groups).flatMap(g=>arr(g.contacts))
 function social(v){try{const u=new URL(/^https?:\/\//i.test(v)?v:'https://'+v);return /(^|\.)(vk\.com|t\.me|telegram\.me|instagram\.com|facebook\.com|ok\.ru|wa\.me|whatsapp\.com|youtube\.com|tiktok\.com|2gis\.ru)$/.test(u.hostname.toLowerCase())}catch{return false}}
 function hasSite(item){return links(item).some(c=>{const type=String(c.type||'').toLowerCase(),v=String(c.value||c.url||c.text||'');return /^(website|site|web)$/.test(type)&&!!v&&!social(v)})}
 function card(item){return {id:String(item.id||''),name:str(item.name,200),field:arr(item.rubrics).map(x=>str(x.name,100)).filter(Boolean).join(', ').slice(0,200),address:str(item.full_address_name||item.address_name,250),rating:Number(item.reviews?.general_rating)||null,source:'https://2gis.ru/firm/'+encodeURIComponent(String(item.id||'')),verification:'Сайт не указан в 2ГИС'};}
-async function dg(endpoint,params){const key=process.env.DGIS_API_KEY;if(!key)throw Error('Не настроен DGIS_API_KEY');const u=new URL('https://catalog.api.2gis.com/'+(endpoint.startsWith('2.0/')?endpoint:'3.0/'+endpoint));for(const [k,v] of Object.entries({...params,key}))u.searchParams.set(k,String(v));const r=await fetch(u,{signal:AbortSignal.timeout(9000)});const d=await r.json();if(!r.ok||Number(d.meta?.code||200)!==200){const detail=str(d.meta?.error?.message||d.meta?.message,220).replaceAll(key,'[ключ]');const e=Error('2ГИС: '+(d.meta?.code||r.status)+(detail?' — '+detail:''));console.warn('2GIS request failed',endpoint,d.meta?.code||r.status,detail);e.status=Number(d.meta?.code||r.status);throw e}return d.result||{}}
+async function dg(endpoint,params){
+const key=process.env.DGIS_API_KEY;if(!key)throw Error('Не настроен DGIS_API_KEY');
+const u=new URL('https://catalog.api.2gis.com/'+(endpoint.startsWith('2.0/')?endpoint:'3.0/'+endpoint));
+for(const [k,v] of Object.entries({...params,key}))u.searchParams.set(k,String(v));
+function fail(message,status,retryable=false){const e=Error(message);e.status=status;e.retryable=retryable;return e}
+for(let attempt=0;attempt<3;attempt++){
+try{
+let r;try{r=await fetch(u,{headers:{Accept:'application/json'},signal:AbortSignal.timeout(9000),redirect:'error'})}catch{throw fail('2ГИС временно недоступен. Проверь соединение и повтори поиск.',502,true)}
+let d;try{d=await r.json()}catch{
+const status=r.status;
+if(status===429)throw fail('2ГИС ограничил число запросов. Повтори поиск позже.',429);
+if(status===401||status===403)throw fail('2ГИС отклонил запрос (HTTP '+status+'). Проверь доступ API-ключа.',status);
+if(status===402)throw fail('2ГИС требует проверки тарифа или баланса API.',402);
+if(status>=500||r.ok||status===408)throw fail('2ГИС временно вернул HTML вместо данных (HTTP '+status+'). Повтори поиск позже.',502,true);
+throw fail('2ГИС вернул неожиданный ответ (HTTP '+status+').',status||502);
+}
+if(!d||typeof d!=='object'||Array.isArray(d))throw fail('2ГИС вернул некорректный формат данных.',502,true);
+if(!r.ok||Number(d.meta?.code||200)!==200){
+const status=Number(d.meta?.code||r.status);const detail=str(d.meta?.error?.message||d.meta?.message,220).replaceAll(key,'[ключ]');
+throw fail('2ГИС: '+status+(detail?' — '+detail:''),status,status>=500||status===408);
+}
+if(!d.result||typeof d.result!=='object')throw fail('2ГИС вернул неполные данные.',502,true);
+return d.result;
+}catch(e){console.warn('2GIS request failed',endpoint,e.status||'network','attempt',attempt+1,String(e.message).slice(0,200));if(!e.retryable||attempt===2)throw e;await new Promise(resolve=>setTimeout(resolve,700*(attempt+1)))}
+}
+}
 const cityCache=new Map();
 async function area(city){const k=city.toLowerCase().trim();if(cityCache.has(k))return cityCache.get(k);try{const result=await dg('2.0/region/search',{q:city,locale:'ru_RU'});const items=arr(result.items);const exact=items.find(x=>str(x.name).toLowerCase()===k);if(exact?.id){const v={region_id:String(exact.id)};cityCache.set(k,v);return v}}catch(e){if(e.status===429)throw e;console.warn('Region lookup failed',e.status||'network')}
 const known={'грозный':'45.6986,43.3178','москва':'37.6176,55.7558','санкт-петербург':'30.3159,59.9391','махачкала':'47.5047,42.9849','краснодар':'38.9753,45.0355','казань':'49.1064,55.7961'};
