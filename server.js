@@ -4,11 +4,18 @@ const {promisify}=require('util'),run=promisify(require('child_process').execFil
 const app=express();app.disable('x-powered-by');app.set('trust proxy',1);app.use(express.json({limit:'750kb'}));
 app.use((req,res,next)=>{res.set({'Cache-Control':'no-store','X-Content-Type-Options':'nosniff','Referrer-Policy':'no-referrer','Content-Security-Policy':"default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src 'self' https: data:; media-src 'self' blob:; connect-src 'self'; frame-src 'self' blob:; base-uri 'none'; form-action 'none'; frame-ancestors 'none'"});next()});
 app.get('/',(req,res)=>res.sendFile(path.join(__dirname,'index.html')));
-app.get('/background.mp4',(req,res)=>{const file=path.join(__dirname,'background.mp4');if(!fs.existsSync(file))return res.status(404).end();res.set('Cache-Control','public, max-age=3600');res.sendFile(file)});
+const backgroundHash='1c639d3bdd0bc2f171eebc6c76850d00c465290f82bd94b92ed71a0e07c9825b';
+const backgroundFile=path.join(__dirname,'background.mp4');
+app.get('/background.mp4',(req,res)=>{if(!fs.existsSync(backgroundFile))return res.status(404).end();res.set('Cache-Control','public, max-age=300');res.type('video/mp4').sendFile(backgroundFile)});
+app.get('/api/background-status',(req,res)=>res.json({available:fs.existsSync(backgroundFile)}));
 app.get('/health',(req,res)=>res.json({ok:true,app:'Sites'}));
 const jobs=new Map(),limits=new Map(),authHits=new Map();let busy=false,publishing=false;
 function limit(key,max,ms){const t=Date.now();const rec=limits.get(key);if(!rec||rec.until<t){limits.set(key,{count:1,until:t+ms});return true}return ++rec.count<=max}
 app.use('/api',(req,res,next)=>{const origin=req.get('origin');const expected='https://'+req.get('host');if(req.get('sec-fetch-site')==='cross-site'||(origin&&origin!==expected&&origin!=='http://'+req.get('host')))return res.status(403).json({error:'Запрос с другого сайта запрещён.'});if(!limit('api:'+req.ip,120,60000))return res.status(429).json({error:'Слишком много запросов. Попробуй чуть позже.'});if(req.method==='POST'&&!limit('write:'+req.ip,40,3600000))return res.status(429).json({error:'Часовой лимит запросов исчерпан.'});next()});
+app.post('/api/background-install',express.raw({type:'video/mp4',limit:'450kb'}),(req,res)=>{
+ if(!Buffer.isBuffer(req.body)||req.body.length!==447746||crypto.createHash('sha256').update(req.body).digest('hex')!==backgroundHash)return res.status(400).json({error:'Этот файл отличается от выбранного оригинального ролика.'});
+ try{if(!fs.existsSync(backgroundFile)||crypto.createHash('sha256').update(fs.readFileSync(backgroundFile)).digest('hex')!==backgroundHash){const tmp=backgroundFile+'.'+crypto.randomBytes(6).toString('hex')+'.tmp';fs.writeFileSync(tmp,req.body);fs.renameSync(tmp,backgroundFile)}res.json({ok:true})}catch{res.status(500).json({error:'Не удалось сохранить общий фон.'})}
+});
 setInterval(()=>{const t=Date.now();for(const [k,v] of limits)if(v.until<t)limits.delete(k)},60000).unref();
 const str=(v,n=250)=>typeof v==='string'?v.trim().slice(0,n):'';
 const arr=v=>Array.isArray(v)?v:[];
