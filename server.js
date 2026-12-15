@@ -2,7 +2,7 @@
 const express=require('express'),path=require('path'),crypto=require('crypto'),fs=require('fs'),os=require('os');
 const {promisify}=require('util'),run=promisify(require('child_process').execFile);
 const app=express();app.disable('x-powered-by');app.set('trust proxy',1);app.use(express.json({limit:'750kb'}));
-app.use((req,res,next)=>{res.set({'Cache-Control':'no-store','X-Content-Type-Options':'nosniff','Referrer-Policy':'no-referrer','Content-Security-Policy':"default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src 'self' https: data:; connect-src 'self'; frame-src 'self' blob:; base-uri 'none'; form-action 'none'; frame-ancestors 'none'"});next()});
+app.use((req,res,next)=>{res.set({'Cache-Control':'no-store','X-Content-Type-Options':'nosniff','Referrer-Policy':'no-referrer','Content-Security-Policy':"default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src 'self' https: data:; media-src 'self' blob:; connect-src 'self'; frame-src 'self' blob:; base-uri 'none'; form-action 'none'; frame-ancestors 'none'"});next()});
 app.get('/',(req,res)=>res.sendFile(path.join(__dirname,'index.html')));
 app.get('/health',(req,res)=>res.json({ok:true,app:'Sites'}));
 const jobs=new Map(),limits=new Map(),authHits=new Map();let busy=false,publishing=false;
